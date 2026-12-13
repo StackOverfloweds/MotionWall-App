@@ -1,0 +1,212 @@
+# MotionWall
+
+A modern Android live wallpaper application built with **Kotlin** and **Jetpack Compose**.
+
+MotionWall is being developed to let users import their own MP4 videos, preview them, and use them as live wallpapers on Android devices.
+
+> **Project status:** Early development / initial application scaffold. The current app launches and displays the MotionWall placeholder screen. Video importing, video playback, and live wallpaper functionality are planned features and are not implemented yet.
+
+## Project goals
+
+- Import MP4 videos from device storage.
+- Keep imported videos available inside the app.
+- Preview selected videos before applying them.
+- Play videos in a seamless loop.
+- Set a selected video as the Android live wallpaper.
+- Provide in-app controls and settings for wallpaper behavior.
+
+## Current implementation
+
+The current project contains:
+
+- Android application module.
+- Kotlin launcher activity.
+- Jetpack Compose UI foundation.
+- Material 3 dependency.
+- Android manifest and application theme resources.
+- Gradle Wrapper configuration.
+
+The current launcher screen is intentionally minimal while the application foundation is being established.
+
+## Planned development
+
+Features will be implemented and tested one at a time.
+
+| Feature | Status |
+|---|---|
+| Initial Android project setup | Done |
+| Basic launcher activity | Done |
+| Initial Compose screen | Done |
+| Main dashboard UI | Planned |
+| MP4 import using Android Storage Access Framework | Planned |
+| Imported video management | Planned |
+| Video preview and playback with AndroidX Media3 | Planned |
+| Android `WallpaperService` integration | Planned |
+| Apply video as live wallpaper | Planned |
+| Wallpaper controls and settings | Planned |
+| Performance and battery optimization | Planned |
+
+Statuses will be updated as each feature is implemented and verified.
+
+## Technology stack
+
+| Technology | Current use |
+|---|---|
+| Kotlin | Application language |
+| Jetpack Compose | Declarative UI |
+| Material 3 | UI components and design system |
+| Android Gradle Plugin | Android build system |
+| Gradle Wrapper | Reproducible Gradle execution |
+| AndroidX Core KTX | Android Kotlin extensions |
+
+**Planned:** AndroidX Media3 ExoPlayer for video playback and Android `WallpaperService` for live wallpaper integration.
+
+## Project configuration
+
+Current Android configuration:
+
+| Setting | Value |
+|---|---|
+| Project name | MotionWall |
+| Application ID | `com.example.motionwall` |
+| Namespace | `com.example.motionwall` |
+| Version name | `0.1.0` |
+| Version code | `1` |
+| Minimum SDK | API 26 |
+| Compile SDK | API 37 |
+| Target SDK | API 37 |
+| Java compatibility | Java 17 |
+| Android Gradle Plugin | `9.5.3` |
+| Gradle Wrapper | `9.6.0` |
+| Compose BOM | `2026.09.00` |
+| Compose Compiler plugin | `2.2.10` |
+
+## Requirements
+
+To build the project locally, install:
+
+- JDK 17 or a compatible JDK supported by the configured Android Gradle Plugin and Gradle versions.
+- Android SDK with API 37 platform and required build tools.
+- Android platform tools (`adb`) if installing from the command line.
+- Git.
+
+The project can be developed using Android Studio or another editor such as Visual Studio Code, provided the Android SDK and command-line build tools are configured.
+
+## Getting started
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/<your-username>/MotionWall.git
+cd MotionWall
+```
+
+Replace `<your-username>` with the GitHub account or organization that owns the repository.
+
+### 2. Configure the Android SDK
+
+Make sure the Android SDK is installed and that Gradle can locate it.
+
+If necessary, create or update `local.properties` in the project root with your local SDK path. This file is machine-specific and should not be committed.
+
+Example for Linux:
+
+```properties
+sdk.dir=/home/<your-user>/Android/Sdk
+```
+
+Use the actual SDK location on your machine.
+
+### 3. Make the Gradle Wrapper executable (Linux/macOS)
+
+```bash
+chmod +x gradlew
+```
+
+### 4. Build the debug APK
+
+Linux/macOS:
+
+```bash
+./gradlew clean assembleDebug
+```
+
+Windows:
+
+```bat
+gradlew.bat clean assembleDebug
+```
+
+The debug APK is generated at:
+
+```text
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+### 5. Install on a connected Android device
+
+Enable USB debugging on the Android device, connect it to the computer, and verify the connection:
+
+```bash
+adb devices
+```
+
+Install the APK:
+
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+## Development workflow
+
+MotionWall is developed incrementally, one feature at a time.
+
+For each feature:
+
+1. Define the feature scope and expected behavior.
+2. Implement the required code while preserving working functionality.
+3. Build the application.
+4. Test the feature on an Android device.
+5. Fix issues and verify the result.
+6. Update this README and the project progress documentation when appropriate.
+
+Do not mark a feature as complete until its implementation has been tested.
+
+## Android background behavior
+
+The intended live wallpaper implementation will use Android's `WallpaperService` lifecycle rather than relying on the app remaining open.
+
+Closing the MotionWall app or removing it from the Recent Apps screen is not the same as force-stopping it. Android controls the wallpaper service lifecycle, and users can change the wallpaper or force-stop the app through system settings.
+
+## Repository hygiene
+
+The repository should contain source code and required project configuration, but not machine-specific or generated files.
+
+Examples of files that should not be committed:
+
+- `local.properties`
+- `.gradle/`
+- `build/`
+- `app/build/`
+- APK and AAB build outputs
+- IDE-local workspace files
+- Signing keys and secret configuration
+
+See `.gitignore` for the complete ignore rules.
+
+## Contributing and issue reports
+
+This project is currently under active development. Feature work is being handled incrementally.
+
+When reporting an issue, include:
+
+- Android device model.
+- Android version.
+- Steps to reproduce the issue.
+- Expected behavior.
+- Actual behavior.
+- Relevant build or runtime logs, if available.
+
+## License
+
+No license has been specified yet. Unless a license is added to this repository, all rights are reserved by the copyright holder. Do not assume the project is open source or available for redistribution.
