@@ -1,0 +1,136 @@
+# ==========================================
+# MOTIONWALL - ANDROID / KOTLIN
+# ==========================================
+
+# Android build outputs
+/build
+/app/build
+**/build/
+**/.cxx/
+**/.externalNativeBuild/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Android generated files
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.hprof
+output-metadata.json
+
+# Android local configuration
+local.properties
+*.jks
+*.keystore
+keystore.properties
+key.properties
+
+# Google / Firebase secrets
+google-services.json
+GoogleService-Info.plist
+service-account*.json
+
+# ==========================================
+# GRADLE
+# ==========================================
+
+.gradle/
+.gradletasknamecache
+gradle-app.setting
+
+# Keep Gradle Wrapper files tracked:
+# gradlew
+# gradlew.bat
+# gradle/wrapper/gradle-wrapper.jar
+# gradle/wrapper/gradle-wrapper.properties
+
+# ==========================================
+# KOTLIN
+# ==========================================
+
+.kotlin/
+*.kotlin_module
+
+# ==========================================
+# ANDROID STUDIO / INTELLIJ IDEA
+# ==========================================
+
+.idea/
+*.iml
+out/
+.navigation/
+
+# ==========================================
+# VISUAL STUDIO CODE
+# ==========================================
+
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+.history/
+*.code-workspace
+
+# ==========================================
+# LINUX / CACHYOS
+# ==========================================
+
+*~
+.directory
+.Trash-*
+.nfs*
+
+# ==========================================
+# MACOS
+# ==========================================
+
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# ==========================================
+# WINDOWS
+# ==========================================
+
+Thumbs.db
+Thumbs.db:encryptable
+Desktop.ini
+$RECYCLE.BIN/
+
+# ==========================================
+# LOGS / TEMPORARY FILES
+# ==========================================
+
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+*.bak
+*.swp
+*.swo
+*.orig
+
+# ==========================================
+# ENVIRONMENT / SECRETS
+# ==========================================
+
+.env
+.env.*
+!.env.example
+secrets/
+secrets.properties
+
+# ==========================================
+# TEST / REPORT OUTPUTS
+# ==========================================
+
+test-results/
+lint-results/
+reports/
