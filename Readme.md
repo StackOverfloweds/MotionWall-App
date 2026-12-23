@@ -4,7 +4,7 @@ A modern Android live wallpaper application built with **Kotlin** and **Jetpack 
 
 MotionWall is being developed to let users import their own MP4 videos, preview them, and use them as live wallpapers on Android devices.
 
-> **Project status:** Early development / initial application scaffold. The current app launches and displays the MotionWall placeholder screen. Video importing, video playback, and live wallpaper functionality are planned features and are not implemented yet.
+> **Project status:** Early development. The app can import, list, select, delete, and preview MP4 videos, and play one as the live wallpaper. Live wallpaper support is still being tested on devices.
 
 ## Project goals
 
@@ -23,10 +23,12 @@ The current project contains:
 - Kotlin launcher activity.
 - Jetpack Compose UI foundation.
 - Material 3 dependency.
+- MP4 import into private app storage.
+- Video library with thumbnails, selection, and deletion.
+- Looping, muted video preview using AndroidX Media3.
+- Live wallpaper service that plays the applied video and pauses while hidden.
 - Android manifest and application theme resources.
 - Gradle Wrapper configuration.
-
-The current launcher screen is intentionally minimal while the application foundation is being established.
 
 ## Planned development
 
@@ -37,12 +39,12 @@ Features will be implemented and tested one at a time.
 | Initial Android project setup | Done |
 | Basic launcher activity | Done |
 | Initial Compose screen | Done |
-| Main dashboard UI | Planned |
-| MP4 import using Android Storage Access Framework | Planned |
-| Imported video management | Planned |
-| Video preview and playback with AndroidX Media3 | Planned |
-| Android `WallpaperService` integration | Planned |
-| Apply video as live wallpaper | Planned |
+| Main dashboard UI | Done |
+| MP4 import using Android Storage Access Framework | Done |
+| Imported video management | Done |
+| Video preview and playback with AndroidX Media3 | Done |
+| Android `WallpaperService` integration | In testing |
+| Apply video as live wallpaper | In testing |
 | Wallpaper controls and settings | Planned |
 | Performance and battery optimization | Planned |
 
@@ -58,8 +60,8 @@ Statuses will be updated as each feature is implemented and verified.
 | Android Gradle Plugin | Android build system |
 | Gradle Wrapper | Reproducible Gradle execution |
 | AndroidX Core KTX | Android Kotlin extensions |
-
-**Planned:** AndroidX Media3 ExoPlayer for video playback and Android `WallpaperService` for live wallpaper integration.
+| AndroidX Media3 ExoPlayer | Video preview and wallpaper playback |
+| Android `WallpaperService` | Live wallpaper |
 
 ## Project configuration
 
@@ -174,7 +176,7 @@ Do not mark a feature as complete until its implementation has been tested.
 
 ## Android background behavior
 
-The intended live wallpaper implementation will use Android's `WallpaperService` lifecycle rather than relying on the app remaining open.
+The live wallpaper uses Android's `WallpaperService` lifecycle rather than relying on the app remaining open.
 
 Closing the MotionWall app or removing it from the Recent Apps screen is not the same as force-stopping it. Android controls the wallpaper service lifecycle, and users can change the wallpaper or force-stop the app through system settings.
 

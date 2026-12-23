@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.motionwall.data.ImportedVideo
+import com.example.motionwall.data.VideoLibrary
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
@@ -66,19 +67,37 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
+            LaunchedEffect(viewModel.needsSystemConfirmation) {
+                if (viewModel.needsSystemConfirmation) {
+                    viewModel.onSystemConfirmationOpened()
+                    if (!openWallpaperConfirmation(this@MainActivity)) {
+                        viewModel.showMessage("Perangkat ini tidak mendukung live wallpaper.")
+                    }
+                }
+            }
+
             MotionWallTheme {
                 MotionWallDashboard(
-                    importedVideo = viewModel.importedVideo,
+                    library = viewModel.library,
+                    isWallpaperActive = viewModel.isWallpaperActive,
                     isImporting = viewModel.isImporting,
                     message = viewModel.message,
                     onMessageShown = viewModel::onMessageShown,
                     onImportClick = { openVideoPicker.launch(arrayOf("video/mp4")) },
+                    onApplyWallpaper = viewModel::applyWallpaper,
+                    onSelectVideo = viewModel::selectVideo,
+                    onDeleteVideo = viewModel::deleteVideo,
                     onSettingsClick = {
                         viewModel.showMessage("Pengaturan akan tersedia pada tahap berikutnya.")
                     }
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.refresh()
     }
 }
 
@@ -102,11 +121,15 @@ private fun MotionWallTheme(content: @Composable () -> Unit) {
 
 @Composable
 private fun MotionWallDashboard(
-    importedVideo: ImportedVideo?,
+    library: VideoLibrary,
+    isWallpaperActive: Boolean,
     isImporting: Boolean,
     message: String?,
     onMessageShown: () -> Unit,
     onImportClick: () -> Unit,
+    onApplyWallpaper: (ImportedVideo) -> Unit,
+    onSelectVideo: (ImportedVideo) -> Unit,
+    onDeleteVideo: (ImportedVideo) -> Unit,
     onSettingsClick: () -> Unit
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -135,7 +158,9 @@ private fun MotionWallDashboard(
                 contentAlignment = Alignment.TopCenter
             ) {
                 val isTabletLayout = maxWidth >= 700.dp
-                val videoCount = if (importedVideo == null) 0 else 1
+                val videoCount = library.videos.size
+                val activeWallpaper = library.wallpaper.takeIf { isWallpaperActive }
+                val isApplied = activeWallpaper != null && activeWallpaper == library.selected
 
                 Column(
                     modifier = Modifier
@@ -154,8 +179,10 @@ private fun MotionWallDashboard(
                             WallpaperCard(
                                 modifier = Modifier.weight(1.55f),
                                 previewHeight = 340.dp,
-                                importedVideo = importedVideo,
+                                importedVideo = library.selected,
+                                isApplied = isApplied,
                                 isImporting = isImporting,
+                                onApplyClick = onApplyWallpaper,
                                 onImportClick = onImportClick
                             )
 
@@ -163,7 +190,7 @@ private fun MotionWallDashboard(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
-                                WallpaperStatusCard()
+                                WallpaperStatusCard(activeWallpaper = activeWallpaper)
                                 LibraryInfoCard(videoCount = videoCount)
                             }
                         }
@@ -171,21 +198,34 @@ private fun MotionWallDashboard(
                         WallpaperCard(
                             modifier = Modifier.fillMaxWidth(),
                             previewHeight = 220.dp,
-                            importedVideo = importedVideo,
+                            importedVideo = library.selected,
+                            isApplied = isApplied,
                             isImporting = isImporting,
+                            onApplyClick = onApplyWallpaper,
                             onImportClick = onImportClick
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            WallpaperStatusCard(modifier = Modifier.weight(1f))
+                            WallpaperStatusCard(
+                                modifier = Modifier.weight(1f),
+                                activeWallpaper = activeWallpaper
+                            )
                             LibraryInfoCard(
                                 modifier = Modifier.weight(1f),
                                 videoCount = videoCount
                             )
                         }
                     }
+
+                    VideoLibraryCard(
+                        library = library,
+                        isWallpaperActive = isWallpaperActive,
+                        enabled = !isImporting,
+                        onSelect = onSelectVideo,
+                        onDelete = onDeleteVideo
+                    )
 
                     Text(
                         text = "Make your screen feel alive.",
@@ -252,7 +292,9 @@ private fun WallpaperCard(
     modifier: Modifier = Modifier,
     previewHeight: Dp,
     importedVideo: ImportedVideo?,
+    isApplied: Boolean,
     isImporting: Boolean,
+    onApplyClick: (ImportedVideo) -> Unit,
     onImportClick: () -> Unit
 ) {
     Card(
@@ -285,16 +327,17 @@ private fun WallpaperCard(
                     )
                 }
                 StatusPill(
-                    text = "Not applied",
-                    color = Color(0xFF343B4B),
-                    textColor = Color(0xFFD5D9E5)
+                    text = if (isApplied) "Applied" else "Not applied",
+                    color = if (isApplied) Color(0xFF24483B) else Color(0xFF343B4B),
+                    textColor = if (isApplied) Color(0xFF9BE3C0) else Color(0xFFD5D9E5)
                 )
             }
 
-            VideoPreviewPlaceholder(
-                height = previewHeight,
-                hasVideo = importedVideo != null
-            )
+            if (importedVideo == null) {
+                VideoPreviewPlaceholder(height = previewHeight)
+            } else {
+                VideoPreview(file = importedVideo.storedFile, height = previewHeight)
+            }
 
             if (importedVideo == null) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -313,6 +356,21 @@ private fun WallpaperCard(
                 }
             } else {
                 ImportedVideoDetails(video = importedVideo)
+
+                Button(
+                    onClick = { onApplyClick(importedVideo) },
+                    enabled = !isImporting && !isApplied,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Text(
+                        text = if (isApplied) "Current Wallpaper" else "Set as Wallpaper",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
 
             if (isImporting) {
@@ -326,10 +384,15 @@ private fun WallpaperCard(
                     .fillMaxWidth()
                     .height(52.dp),
                 shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFB6A9FF),
-                    contentColor = Color(0xFF211A3A)
-                )
+                // Applying the video is the main action once there is one.
+                colors = if (importedVideo == null) {
+                    ButtonDefaults.buttonColors()
+                } else {
+                    ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF252B39),
+                        contentColor = Color(0xFFE6E2F4)
+                    )
+                }
             ) {
                 Text(
                     text = when {
@@ -370,10 +433,7 @@ private fun ImportedVideoDetails(video: ImportedVideo) {
 }
 
 @Composable
-private fun VideoPreviewPlaceholder(
-    height: Dp,
-    hasVideo: Boolean
-) {
+private fun VideoPreviewPlaceholder(height: Dp) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -402,20 +462,20 @@ private fun VideoPreviewPlaceholder(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (hasVideo) "✓" else "▶",
+                    text = "▶",
                     color = Color(0xFFD1C8FF),
                     fontSize = 23.sp
                 )
             }
             Text(
-                text = if (hasVideo) "VIDEO IMPORTED" else "VIDEO PREVIEW",
+                text = "VIDEO PREVIEW",
                 color = Color(0xFFE4E1F0),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 1.3.sp
             )
             Text(
-                text = if (hasVideo) "Ready for the next step" else "Your video will appear here",
+                text = "Your video will appear here",
                 color = Color(0xFFA3A9B9),
                 fontSize = 11.sp
             )
@@ -424,13 +484,16 @@ private fun VideoPreviewPlaceholder(
 }
 
 @Composable
-private fun WallpaperStatusCard(modifier: Modifier = Modifier) {
+private fun WallpaperStatusCard(
+    modifier: Modifier = Modifier,
+    activeWallpaper: ImportedVideo?
+) {
     InfoCard(
         modifier = modifier,
         title = "Wallpaper status",
-        value = "Not applied",
-        supportingText = "No live wallpaper is active.",
-        markerColor = Color(0xFFE6B86B)
+        value = if (activeWallpaper != null) "Active" else "Not applied",
+        supportingText = activeWallpaper?.displayName ?: "No live wallpaper is active.",
+        markerColor = if (activeWallpaper != null) Color(0xFF6FD3A2) else Color(0xFFE6B86B)
     )
 }
 
@@ -441,9 +504,9 @@ private fun LibraryInfoCard(
 ) {
     InfoCard(
         modifier = modifier,
-        title = "Selected video",
-        value = if (videoCount == 1) "1 file" else "No file",
-        supportingText = "The current video selected for the next step.",
+        title = "Video library",
+        value = if (videoCount == 1) "1 video" else "$videoCount videos",
+        supportingText = "Videos saved in MotionWall.",
         markerColor = Color(0xFFB6A9FF)
     )
 }
@@ -517,7 +580,7 @@ private fun StatusPill(
     }
 }
 
-private fun formatFileSize(bytes: Long): String {
+internal fun formatFileSize(bytes: Long): String {
     if (bytes < 1024) return "$bytes B"
 
     val kb = bytes / 1024.0
