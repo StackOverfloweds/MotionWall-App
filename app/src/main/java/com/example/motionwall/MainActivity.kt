@@ -303,10 +303,11 @@ private fun WallpaperCard(
                 )
             }
 
-            VideoPreviewPlaceholder(
-                height = previewHeight,
-                hasVideo = importedVideo != null
-            )
+            if (importedVideo == null) {
+                VideoPreviewPlaceholder(height = previewHeight)
+            } else {
+                VideoPreview(file = importedVideo.storedFile, height = previewHeight)
+            }
 
             if (importedVideo == null) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -382,10 +383,7 @@ private fun ImportedVideoDetails(video: ImportedVideo) {
 }
 
 @Composable
-private fun VideoPreviewPlaceholder(
-    height: Dp,
-    hasVideo: Boolean
-) {
+private fun VideoPreviewPlaceholder(height: Dp) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -414,20 +412,20 @@ private fun VideoPreviewPlaceholder(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (hasVideo) "✓" else "▶",
+                    text = "▶",
                     color = Color(0xFFD1C8FF),
                     fontSize = 23.sp
                 )
             }
             Text(
-                text = if (hasVideo) "VIDEO IMPORTED" else "VIDEO PREVIEW",
+                text = "VIDEO PREVIEW",
                 color = Color(0xFFE4E1F0),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 1.3.sp
             )
             Text(
-                text = if (hasVideo) "Ready for the next step" else "Your video will appear here",
+                text = "Your video will appear here",
                 color = Color(0xFFA3A9B9),
                 fontSize = 11.sp
             )

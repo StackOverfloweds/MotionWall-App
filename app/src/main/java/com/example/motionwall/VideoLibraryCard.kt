@@ -1,10 +1,15 @@
 package com.example.motionwall
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,12 +25,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -35,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.motionwall.data.ImportedVideo
 import com.example.motionwall.data.VideoLibrary
+import com.example.motionwall.data.VideoThumbnailLoader
+import java.io.File
 
 /** Lists every imported video and lets the user select or delete one. */
 @Composable
@@ -127,6 +138,8 @@ private fun VideoRow(
         // The whole row handles the click, so the radio button only shows the state.
         RadioButton(selected = selected, onClick = null, enabled = enabled)
 
+        VideoThumbnail(file = video.storedFile)
+
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -157,6 +170,30 @@ private fun VideoRow(
             )
         ) {
             Text(text = "Delete", fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun VideoThumbnail(file: File) {
+    val thumbnail by produceState<ImageBitmap?>(initialValue = null, file) {
+        value = VideoThumbnailLoader.load(file)?.asImageBitmap()
+    }
+
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFF30344C))
+    ) {
+        thumbnail?.let { bitmap ->
+            // Decorative: the row already names the video.
+            Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
         }
     }
 }
