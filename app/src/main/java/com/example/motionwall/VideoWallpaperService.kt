@@ -5,9 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
-import android.media.MediaFormat
-import android.media.MediaMetadataRetriever
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -36,6 +33,11 @@ class VideoWallpaperService : WallpaperService() {
 
         private var player: ExoPlayer? = null
         private var renderer: VideoFrameRenderer? = null
+
+        private val copyMaker = WallpaperCopyMaker(applicationContext) {
+            // While released, the copy is picked up when the wallpaper appears again.
+            if (player != null) restartPlayer()
+        }
 
         // Where to continue after the player was released.
         private var playingFile: File? = null
@@ -113,6 +115,7 @@ class VideoWallpaperService : WallpaperService() {
             WallpaperSettingsRepository.preferences(applicationContext)
                 .unregisterOnSharedPreferenceChangeListener(settingsListener)
             applicationContext.unregisterReceiver(batterySaverReceiver)
+            copyMaker.cancel()
             releasePlayer()
             super.onDestroy()
         }
@@ -125,19 +128,20 @@ class VideoWallpaperService : WallpaperService() {
             if (!surface.isValid) return
             val file = VideoStorageRepository.findWallpaperFile(applicationContext) ?: return
             val settings = WallpaperSettingsRepository.load(applicationContext)
-            val traits = readVideoTraits(file)
+            val traits = VideoTraits.read(file)
             val screen = surfaceHolder.surfaceFrame
             val crop = settings.displayMode == DisplayMode.FILL
+            val copy = findOrMakeCopy(file, traits, crop)
 
             player = createLoopingVideoPlayer(
                 applicationContext,
-                file,
+                copy ?: file,
                 settings.playbackSpeed
             ).apply {
                 when {
-                    // The cheapest way: the system crops the video while showing it. It cannot
-                    // add black bars, and distorts videos recorded with a phone held upright.
-                    crop && !traits.isRotated -> {
+                    // The cheapest way: the system fits the video to the screen while showing it.
+                    copy != null ||
+                        canShowDirectly(traits, screen.width(), screen.height(), crop) -> {
                         videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
                         setVideoSurfaceHolder(surfaceHolder)
                     }
@@ -170,6 +174,10 @@ class VideoWallpaperService : WallpaperService() {
                     override fun onPlayerError(error: PlaybackException) {
                         releasePlayer()
                         resumePosition = 0
+                        if (copy != null) {
+                            copyMaker.reject(copy)
+                            restartPlayer()
+                        }
                     }
                 })
                 if (file == playingFile) seekTo(resumePosition)
@@ -177,6 +185,27 @@ class VideoWallpaperService : WallpaperService() {
                 prepare()
             }
             playingFile = file
+
+            // Happens when the video or a setting is changed inside the app.
+            if (!isVisible) handler.postDelayed(releaseWhileHidden, RELEASE_DELAY_MS)
+        }
+
+        /** Returns the copy to play instead of [file], or null while the original must be used. */
+        private fun findOrMakeCopy(file: File, traits: VideoTraits, crop: Boolean): File? {
+            val screen = surfaceHolder.surfaceFrame
+            val size = planWallpaperCopy(traits, screen.width(), screen.height(), crop)
+            val copy = size?.let { copyMaker.locate(file, it, crop) }
+            if (copy != null && copyMaker.isUsable(copy)) {
+                copyMaker.cancel()
+                return copy
+            }
+
+            // The system's preview is too short-lived to make a copy.
+            if (!isPreview) {
+                if (copy != null) copyMaker.make(file, copy, size, crop) else copyMaker.cancel()
+                copyMaker.deleteOthers(file, crop)
+            }
+            return null
         }
 
         @OptIn(UnstableApi::class)
@@ -205,35 +234,6 @@ class VideoWallpaperService : WallpaperService() {
             player = null
             renderer?.release()
             renderer = null
-        }
-    }
-
-    private class VideoTraits(val isRotated: Boolean, val isHdr: Boolean)
-
-    private fun readVideoTraits(file: File): VideoTraits {
-        val retriever = MediaMetadataRetriever()
-        return try {
-            retriever.setDataSource(file.path)
-            val degrees = retriever
-                .extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
-                ?.toIntOrNull() ?: 0
-            val colorTransfer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_COLOR_TRANSFER)
-                    ?.toIntOrNull()
-            } else {
-                null
-            }
-            VideoTraits(
-                // Phones store portrait videos sideways.
-                isRotated = degrees % 180 != 0,
-                isHdr = colorTransfer == MediaFormat.COLOR_TRANSFER_ST2084 ||
-                    colorTransfer == MediaFormat.COLOR_TRANSFER_HLG
-            )
-        } catch (_: RuntimeException) {
-            // Damaged files are reported by the player instead.
-            VideoTraits(isRotated = false, isHdr = false)
-        } finally {
-            retriever.release()
         }
     }
 

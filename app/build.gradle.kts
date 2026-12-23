@@ -56,6 +56,7 @@ dependencies {
     // Video playback
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.effect)
+    implementation(libs.androidx.media3.transformer)
     implementation(libs.androidx.media3.ui.compose)
 
     // Testing

@@ -62,6 +62,7 @@ Statuses will be updated as each feature is implemented and verified.
 | Gradle Wrapper | Reproducible Gradle execution |
 | AndroidX Core KTX | Android Kotlin extensions |
 | AndroidX Media3 ExoPlayer | Video preview and wallpaper playback |
+| AndroidX Media3 Transformer | Screen-sized copy of the wallpaper video |
 | Android `WallpaperService` | Live wallpaper |
 
 ## Project configuration
