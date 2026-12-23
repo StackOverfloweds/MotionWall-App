@@ -4,7 +4,7 @@ A modern Android live wallpaper application built with **Kotlin** and **Jetpack 
 
 MotionWall is being developed to let users import their own MP4 videos, preview them, and use them as live wallpapers on Android devices.
 
-> **Project status:** Early development. The app can import, list, select, delete, and preview MP4 videos, and play one as the live wallpaper. Live wallpaper support is still being tested on devices.
+> **Project status:** Early development. The app can import, list, select, delete, and preview MP4 videos, and play one as the live wallpaper.
 
 ## Project goals
 
@@ -44,10 +44,10 @@ Features will be implemented and tested one at a time.
 | MP4 import using Android Storage Access Framework | Done |
 | Imported video management | Done |
 | Video preview and playback with AndroidX Media3 | Done |
-| Android `WallpaperService` integration | In testing |
-| Apply video as live wallpaper | In testing |
-| Wallpaper controls and settings | In testing |
-| Performance and battery optimization | Planned |
+| Android `WallpaperService` integration | Done |
+| Apply video as live wallpaper | Done |
+| Wallpaper controls and settings | Done |
+| Performance and battery optimization | In testing |
 
 Statuses will be updated as each feature is implemented and verified.
 
