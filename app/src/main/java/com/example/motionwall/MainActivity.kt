@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.motionwall.data.ImportedVideo
+import com.example.motionwall.data.VideoLibrary
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
@@ -68,11 +69,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             MotionWallTheme {
                 MotionWallDashboard(
-                    importedVideo = viewModel.importedVideo,
+                    library = viewModel.library,
                     isImporting = viewModel.isImporting,
                     message = viewModel.message,
                     onMessageShown = viewModel::onMessageShown,
                     onImportClick = { openVideoPicker.launch(arrayOf("video/mp4")) },
+                    onSelectVideo = viewModel::selectVideo,
+                    onDeleteVideo = viewModel::deleteVideo,
                     onSettingsClick = {
                         viewModel.showMessage("Pengaturan akan tersedia pada tahap berikutnya.")
                     }
@@ -102,11 +105,13 @@ private fun MotionWallTheme(content: @Composable () -> Unit) {
 
 @Composable
 private fun MotionWallDashboard(
-    importedVideo: ImportedVideo?,
+    library: VideoLibrary,
     isImporting: Boolean,
     message: String?,
     onMessageShown: () -> Unit,
     onImportClick: () -> Unit,
+    onSelectVideo: (ImportedVideo) -> Unit,
+    onDeleteVideo: (ImportedVideo) -> Unit,
     onSettingsClick: () -> Unit
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -135,7 +140,7 @@ private fun MotionWallDashboard(
                 contentAlignment = Alignment.TopCenter
             ) {
                 val isTabletLayout = maxWidth >= 700.dp
-                val videoCount = if (importedVideo == null) 0 else 1
+                val videoCount = library.videos.size
 
                 Column(
                     modifier = Modifier
@@ -154,7 +159,7 @@ private fun MotionWallDashboard(
                             WallpaperCard(
                                 modifier = Modifier.weight(1.55f),
                                 previewHeight = 340.dp,
-                                importedVideo = importedVideo,
+                                importedVideo = library.selected,
                                 isImporting = isImporting,
                                 onImportClick = onImportClick
                             )
@@ -171,7 +176,7 @@ private fun MotionWallDashboard(
                         WallpaperCard(
                             modifier = Modifier.fillMaxWidth(),
                             previewHeight = 220.dp,
-                            importedVideo = importedVideo,
+                            importedVideo = library.selected,
                             isImporting = isImporting,
                             onImportClick = onImportClick
                         )
@@ -186,6 +191,13 @@ private fun MotionWallDashboard(
                             )
                         }
                     }
+
+                    VideoLibraryCard(
+                        library = library,
+                        enabled = !isImporting,
+                        onSelect = onSelectVideo,
+                        onDelete = onDeleteVideo
+                    )
 
                     Text(
                         text = "Make your screen feel alive.",
@@ -441,9 +453,9 @@ private fun LibraryInfoCard(
 ) {
     InfoCard(
         modifier = modifier,
-        title = "Selected video",
-        value = if (videoCount == 1) "1 file" else "No file",
-        supportingText = "The current video selected for the next step.",
+        title = "Video library",
+        value = if (videoCount == 1) "1 video" else "$videoCount videos",
+        supportingText = "Videos saved in MotionWall.",
         markerColor = Color(0xFFB6A9FF)
     )
 }
@@ -517,7 +529,7 @@ private fun StatusPill(
     }
 }
 
-private fun formatFileSize(bytes: Long): String {
+internal fun formatFileSize(bytes: Long): String {
     if (bytes < 1024) return "$bytes B"
 
     val kb = bytes / 1024.0

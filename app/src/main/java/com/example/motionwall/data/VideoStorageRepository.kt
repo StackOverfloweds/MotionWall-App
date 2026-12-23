@@ -14,6 +14,12 @@ data class ImportedVideo(
     val sizeBytes: Long
 )
 
+/** All imported videos, newest first, and the one chosen as wallpaper, if any. */
+data class VideoLibrary(
+    val videos: List<ImportedVideo> = emptyList(),
+    val selected: ImportedVideo? = null
+)
+
 object VideoStorageRepository {
 
     // Both names are excluded from cloud backup in res/xml; keep them in sync.
@@ -87,25 +93,58 @@ object VideoStorageRepository {
         }
     }
 
-    /**
-     * Returns the last imported video, or null if there is none or its file is gone.
-     * Call this method on a background thread.
-     */
+    /** Lists the imported videos. Call this method on a background thread. */
     @Synchronized
-    fun loadSelectedVideo(context: Context): ImportedVideo? {
+    fun loadLibrary(context: Context): VideoLibrary {
         deletePartialFiles(context)
 
         val preferences = preferences(context)
-        val fileName = preferences.getString(KEY_SELECTED_FILE, null) ?: return null
-        val storedFile = File(videoDirectory(context), fileName)
-        if (!storedFile.isFile) return null
+        val videos = videoDirectory(context)
+            .listFiles { file -> file.isFile }
+            .orEmpty()
+            .sortedByDescending { it.lastModified() }
+            .map { file ->
+                ImportedVideo(
+                    displayName = preferences.getString(KEY_DISPLAY_NAME_PREFIX + file.name, null)
+                        ?: file.name,
+                    storedFile = file,
+                    sizeBytes = file.length()
+                )
+            }
+        val selectedName = preferences.getString(KEY_SELECTED_FILE, null)
 
-        return ImportedVideo(
-            displayName = preferences.getString(KEY_DISPLAY_NAME_PREFIX + fileName, null)
-                ?: fileName,
-            storedFile = storedFile,
-            sizeBytes = storedFile.length()
+        return VideoLibrary(
+            videos = videos,
+            selected = videos.find { it.storedFile.name == selectedName }
         )
+    }
+
+    /** Remembers [video] as the selected one. Call this method on a background thread. */
+    @Synchronized
+    @Throws(IOException::class)
+    fun selectVideo(context: Context, video: ImportedVideo) {
+        if (!video.storedFile.isFile) throw IOException("File video tidak ditemukan.")
+
+        preferences(context).edit { putString(KEY_SELECTED_FILE, video.storedFile.name) }
+    }
+
+    /**
+     * Deletes MotionWall's copy of [video]. If it was selected, no video is selected afterwards.
+     * Call this method on a background thread.
+     */
+    @Synchronized
+    @Throws(IOException::class)
+    fun deleteVideo(context: Context, video: ImportedVideo) {
+        val file = video.storedFile
+        if (!file.delete() && file.exists()) throw IOException("Video gagal dihapus.")
+
+        val preferences = preferences(context)
+        preferences.edit {
+            remove(KEY_DISPLAY_NAME_PREFIX + file.name)
+            if (preferences.getString(KEY_SELECTED_FILE, null) == file.name) {
+                remove(KEY_SELECTED_FILE)
+            }
+        }
     }
 
     /** Removes copies left behind when the app process was killed during an import. */
