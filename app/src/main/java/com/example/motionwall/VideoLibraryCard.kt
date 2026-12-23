@@ -51,6 +51,7 @@ import java.io.File
 @Composable
 fun VideoLibraryCard(
     library: VideoLibrary,
+    isWallpaperActive: Boolean,
     enabled: Boolean,
     onSelect: (ImportedVideo) -> Unit,
     onDelete: (ImportedVideo) -> Unit,
@@ -90,6 +91,7 @@ fun VideoLibraryCard(
                             VideoRow(
                                 video = video,
                                 selected = video == library.selected,
+                                isWallpaper = isWallpaperActive && video == library.wallpaper,
                                 enabled = enabled,
                                 onSelect = { onSelect(video) },
                                 onDelete = { pendingDeleteName = video.storedFile.name }
@@ -117,6 +119,7 @@ fun VideoLibraryCard(
 private fun VideoRow(
     video: ImportedVideo,
     selected: Boolean,
+    isWallpaper: Boolean,
     enabled: Boolean,
     onSelect: () -> Unit,
     onDelete: () -> Unit
@@ -153,7 +156,8 @@ private fun VideoRow(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = formatFileSize(video.sizeBytes),
+                text = formatFileSize(video.sizeBytes) +
+                    if (isWallpaper) " • Current wallpaper" else "",
                 color = Color(0xFF9AA2B4),
                 fontSize = 11.sp
             )
@@ -161,7 +165,8 @@ private fun VideoRow(
 
         TextButton(
             onClick = onDelete,
-            enabled = enabled,
+            // Deleting the current wallpaper would leave the home screen black.
+            enabled = enabled && !isWallpaper,
             modifier = Modifier.semantics {
                 contentDescription = "Delete ${video.displayName}"
             },
