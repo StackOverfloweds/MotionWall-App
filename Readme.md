@@ -2,9 +2,15 @@
 
 A modern Android live wallpaper application built with **Kotlin** and **Jetpack Compose**.
 
-MotionWall is being developed to let users import their own MP4 videos, preview them, and use them as live wallpapers on Android devices.
+MotionWall lets users import their own MP4 videos, preview them, and use them as live wallpapers on Android devices.
 
-> **Project status:** Early development. The app can import, list, select, delete, and preview MP4 videos, and play one as the live wallpaper.
+> **Project status:** Version 1.0.0. The app can import, list, select, delete, and preview MP4 videos, and play one as the live wallpaper.
+
+## Download
+
+1. Download the APK from the [latest release](https://github.com/StackOverfloweds/MotionWall-App/releases/latest) on a device with Android 8.0 or newer.
+2. Open the file and allow installation from this source when Android asks.
+3. Open MotionWall, import an MP4 video, and tap **Set as Wallpaper**.
 
 ## Project goals
 
@@ -62,6 +68,7 @@ Statuses will be updated as each feature is implemented and verified.
 | Gradle Wrapper | Reproducible Gradle execution |
 | AndroidX Core KTX | Android Kotlin extensions |
 | AndroidX Media3 ExoPlayer | Video preview and wallpaper playback |
+| AndroidX Media3 Transformer | Screen-sized copy of the wallpaper video |
 | Android `WallpaperService` | Live wallpaper |
 
 ## Project configuration
@@ -71,9 +78,9 @@ Current Android configuration:
 | Setting | Value |
 |---|---|
 | Project name | MotionWall |
-| Application ID | `com.example.motionwall` |
+| Application ID | `io.github.stackoverfloweds.motionwall` |
 | Namespace | `com.example.motionwall` |
-| Version name | `0.1.0` |
+| Version name | `1.0.0` |
 | Version code | `1` |
 | Minimum SDK | API 26 |
 | Compile SDK | API 37 |
@@ -100,11 +107,9 @@ The project can be developed using Android Studio or another editor such as Visu
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/<your-username>/MotionWall.git
-cd MotionWall
+git clone https://github.com/StackOverfloweds/MotionWall-App.git
+cd MotionWall-App
 ```
-
-Replace `<your-username>` with the GitHub account or organization that owns the repository.
 
 ### 2. Configure the Android SDK
 
@@ -159,6 +164,23 @@ Install the APK:
 ```bash
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
+
+### 6. Build a signed release APK (maintainers)
+
+Create `keystore.properties` in the project root. Git ignores this file, and the signing key should be kept outside the repository:
+
+```properties
+storeFile=/path/to/motionwall-release.jks
+storePassword=...
+keyAlias=motionwall
+keyPassword=...
+```
+
+```bash
+./gradlew assembleRelease
+```
+
+The signed APK is generated at `app/build/outputs/apk/release/app-release.apk`. Without `keystore.properties` the APK is unsigned and cannot be installed.
 
 ## Development workflow
 

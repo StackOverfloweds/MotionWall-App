@@ -166,9 +166,19 @@ class VideoFrameRenderer(
             .asFloatBuffer()
             .put(CORNERS)
         corners.position(0)
+        // Stored on the GPU, because GL does not keep the Java buffer from being freed.
+        val buffers = IntArray(1)
+        GLES20.glGenBuffers(1, buffers, 0)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffers[0])
+        GLES20.glBufferData(
+            GLES20.GL_ARRAY_BUFFER,
+            corners.capacity() * Float.SIZE_BYTES,
+            corners,
+            GLES20.GL_STATIC_DRAW
+        )
         val cornerLocation = GLES20.glGetAttribLocation(program, "aCorner")
         GLES20.glEnableVertexAttribArray(cornerLocation)
-        GLES20.glVertexAttribPointer(cornerLocation, 2, GLES20.GL_FLOAT, false, 0, corners)
+        GLES20.glVertexAttribPointer(cornerLocation, 2, GLES20.GL_FLOAT, false, 0, 0)
 
         val textures = IntArray(1)
         GLES20.glGenTextures(1, textures, 0)
@@ -205,7 +215,7 @@ class VideoFrameRenderer(
             EGL14.EGL_NO_CONTEXT
         )
         if (window != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, window)
-        // Also frees the program and the texture.
+        // Also frees the program, the buffer and the texture.
         if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
         EGL14.eglReleaseThread()
     }
