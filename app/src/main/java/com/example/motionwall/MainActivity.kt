@@ -253,7 +253,7 @@ private fun MotionWallDashboard(
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "MOTIONWALL  •  VERSION 0.1.0",
+                        text = "MOTIONWALL  •  VERSION ${BuildConfig.VERSION_NAME}",
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 12.dp),
