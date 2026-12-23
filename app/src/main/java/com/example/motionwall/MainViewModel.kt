@@ -11,6 +11,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.motionwall.data.ImportedVideo
 import com.example.motionwall.data.VideoLibrary
 import com.example.motionwall.data.VideoStorageRepository
+import com.example.motionwall.data.WallpaperSettings
+import com.example.motionwall.data.WallpaperSettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -29,6 +31,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private set
     /** True when the user still has to confirm the wallpaper on Android's own screen. */
     var needsSystemConfirmation by mutableStateOf(false)
+        private set
+    var settings by mutableStateOf(WallpaperSettingsRepository.load(application))
         private set
     var message by mutableStateOf<String?>(null)
         private set
@@ -94,6 +98,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onSystemConfirmationOpened() {
         needsSystemConfirmation = false
+    }
+
+    /** Saves [newSettings]; a running wallpaper picks them up by itself. */
+    fun updateSettings(newSettings: WallpaperSettings) {
+        settings = newSettings
+        WallpaperSettingsRepository.save(getApplication(), newSettings)
     }
 
     fun showMessage(text: String) {
