@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <style name="Theme.MotionWall"
         parent="@android:style/Theme.Material.Light.NoActionBar">
@@ -7,7 +7,7 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:statusBarColor">#151922</item>
         <item name="android:navigationBarColor">#151922</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
         <item name="android:colorAccent">#B6A9FF</item>
         <item name="android:windowActionModeOverlay">true</item>
 

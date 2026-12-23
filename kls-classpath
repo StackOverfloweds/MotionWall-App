@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Prints the debug compile classpath for the VS Code Kotlin extension (fwcd.kotlin).
+# Its built-in Gradle lookup relies on Android plugin APIs that AGP 9 removed, which
+# makes every android.* and androidx.* import show up as an unresolved reference.
+# The extension caches the result: after changing dependencies, update the date of
+# app/build.gradle.kts (touch) and reload the VS Code window.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+init_script="$(mktemp --suffix=.gradle)"
+trap 'rm -f "$init_script"' EXIT
+
+cat > "$init_script" <<'GRADLE'
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+
+allprojects { project ->
+    plugins.withId("com.android.application") {
+        def components = project.extensions.getByName("androidComponents")
+        def bootClasspath = components.sdkComponents.bootClasspath
+        components.onVariants(components.selector().withBuildType("debug")) { variant ->
+            def files = project.files(bootClasspath, variant.compileClasspath)
+            // Test libraries only: skipping this project's own classes avoids compiling the app.
+            variant.nestedComponents.each { test ->
+                files.from(test.compileConfiguration.incoming.artifactView {
+                    componentFilter { !(it instanceof ProjectComponentIdentifier) }
+                    attributes.attribute(Attribute.of("artifactType", String), "android-classes-jar")
+                }.files)
+            }
+            project.tasks.register("printKlsClasspath") {
+                dependsOn(files)
+                doLast { println "KLS_CLASSPATH=" + files.asPath }
+            }
+        }
+    }
+}
+GRADLE
+
+./gradlew --quiet --console=plain --no-configuration-cache \
+    --init-script "$init_script" printKlsClasspath | sed -n 's/^KLS_CLASSPATH=//p'
