@@ -26,10 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleStartEffect
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -53,18 +50,13 @@ fun VideoPreview(
 
     // The player holds a video decoder, so it only exists while the app is visible.
     LifecycleStartEffect(file.path) {
-        val newPlayer = ExoPlayer.Builder(context).build().apply {
-            trackSelectionParameters = trackSelectionParameters.buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
-                .build()
-            repeatMode = Player.REPEAT_MODE_ONE
+        val newPlayer = createLoopingVideoPlayer(context, file).apply {
             playWhenReady = isPlaying
             addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
                     hasFailed = true
                 }
             })
-            setMediaItem(MediaItem.fromUri(file.toUri()))
             prepare()
         }
         hasFailed = false

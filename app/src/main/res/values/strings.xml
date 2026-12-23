@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">MotionWall</string>
+    <string name="wallpaper_description">Plays your own video as a live wallpaper.</string>
 </resources>

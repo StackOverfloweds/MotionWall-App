@@ -1,6 +1,7 @@
 package com.example.motionwall.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.core.content.edit
@@ -14,10 +15,14 @@ data class ImportedVideo(
     val sizeBytes: Long
 )
 
-/** All imported videos, newest first, and the one chosen as wallpaper, if any. */
+/**
+ * All imported videos, newest first. [selected] is shown in the preview; [wallpaper] is the
+ * one the live wallpaper plays. They differ while the user looks at other videos.
+ */
 data class VideoLibrary(
     val videos: List<ImportedVideo> = emptyList(),
-    val selected: ImportedVideo? = null
+    val selected: ImportedVideo? = null,
+    val wallpaper: ImportedVideo? = null
 )
 
 object VideoStorageRepository {
@@ -27,6 +32,7 @@ object VideoStorageRepository {
     private const val PREFERENCES_NAME = "imported_videos"
 
     private const val KEY_SELECTED_FILE = "selected_file"
+    private const val KEY_WALLPAPER_FILE = "wallpaper_file"
     private const val KEY_DISPLAY_NAME_PREFIX = "display_name:"
     private const val PARTIAL_SUFFIX = ".part"
 
@@ -112,10 +118,12 @@ object VideoStorageRepository {
                 )
             }
         val selectedName = preferences.getString(KEY_SELECTED_FILE, null)
+        val wallpaperName = preferences.getString(KEY_WALLPAPER_FILE, null)
 
         return VideoLibrary(
             videos = videos,
-            selected = videos.find { it.storedFile.name == selectedName }
+            selected = videos.find { it.storedFile.name == selectedName },
+            wallpaper = videos.find { it.storedFile.name == wallpaperName }
         )
     }
 
@@ -127,6 +135,43 @@ object VideoStorageRepository {
 
         preferences(context).edit { putString(KEY_SELECTED_FILE, video.storedFile.name) }
     }
+
+    /** Makes the live wallpaper play [video]. Call this method on a background thread. */
+    @Synchronized
+    @Throws(IOException::class)
+    fun setWallpaperVideo(context: Context, video: ImportedVideo) {
+        if (!video.storedFile.isFile) throw IOException("File video tidak ditemukan.")
+
+        preferences(context).edit { putString(KEY_WALLPAPER_FILE, video.storedFile.name) }
+    }
+
+    /**
+     * Returns the file the live wallpaper should play, or null if there is none. When the
+     * wallpaper was started from the system settings before a video was applied, the selected
+     * video becomes the wallpaper.
+     *
+     * Not synchronized: the wallpaper calls this on the main thread, which must not wait for
+     * a long import.
+     */
+    fun findWallpaperFile(context: Context): File? {
+        val preferences = preferences(context)
+        val directory = videoDirectory(context)
+
+        preferences.getString(KEY_WALLPAPER_FILE, null)
+            ?.let { File(directory, it) }
+            ?.takeIf { it.isFile }
+            ?.let { return it }
+
+        val selected = preferences.getString(KEY_SELECTED_FILE, null)
+            ?.let { File(directory, it) }
+            ?.takeIf { it.isFile }
+            ?: return null
+        preferences.edit { putString(KEY_WALLPAPER_FILE, selected.name) }
+        return selected
+    }
+
+    /** Tells whether a change of preference [key] means the wallpaper plays another video. */
+    fun isWallpaperKey(key: String?) = key == KEY_WALLPAPER_FILE
 
     /**
      * Deletes MotionWall's copy of [video]. If it was selected, no video is selected afterwards.
@@ -144,6 +189,9 @@ object VideoStorageRepository {
             if (preferences.getString(KEY_SELECTED_FILE, null) == file.name) {
                 remove(KEY_SELECTED_FILE)
             }
+            if (preferences.getString(KEY_WALLPAPER_FILE, null) == file.name) {
+                remove(KEY_WALLPAPER_FILE)
+            }
         }
     }
 
@@ -156,7 +204,7 @@ object VideoStorageRepository {
 
     private fun videoDirectory(context: Context) = File(context.filesDir, VIDEO_DIRECTORY)
 
-    private fun preferences(context: Context) =
+    fun preferences(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
     private fun queryDisplayName(context: Context, uri: Uri): String {

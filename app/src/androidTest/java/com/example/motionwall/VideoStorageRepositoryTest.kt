@@ -146,6 +146,39 @@ class VideoStorageRepositoryTest {
         )
     }
 
+    @Test
+    fun wallpaperStaysWhenAnotherVideoIsSelected() {
+        val wallpaper = importVideo(1)
+        VideoStorageRepository.setWallpaperVideo(context, wallpaper)
+        val selected = importVideo(2)
+
+        val library = VideoStorageRepository.loadLibrary(context)
+
+        assertEquals(selected, library.selected)
+        assertEquals(wallpaper, library.wallpaper)
+        assertEquals(wallpaper.storedFile, VideoStorageRepository.findWallpaperFile(context))
+    }
+
+    @Test
+    fun selectedVideoBecomesWallpaperWhenNoneWasApplied() {
+        assertNull(VideoStorageRepository.findWallpaperFile(context))
+        val selected = importVideo(1)
+
+        assertEquals(selected.storedFile, VideoStorageRepository.findWallpaperFile(context))
+        assertEquals(selected, VideoStorageRepository.loadLibrary(context).wallpaper)
+    }
+
+    @Test
+    fun deletingWallpaperVideoClearsIt() {
+        val video = importVideo(1)
+        VideoStorageRepository.setWallpaperVideo(context, video)
+
+        VideoStorageRepository.deleteVideo(context, video)
+
+        assertNull(VideoStorageRepository.loadLibrary(context).wallpaper)
+        assertNull(VideoStorageRepository.findWallpaperFile(context))
+    }
+
     private fun importVideo(content: Byte) =
         VideoStorageRepository.importVideo(context, sourceUri(byteArrayOf(content)))
 
