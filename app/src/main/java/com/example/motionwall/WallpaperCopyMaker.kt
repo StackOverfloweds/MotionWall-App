@@ -9,12 +9,14 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
 import java.io.File
 
 /**
@@ -50,11 +52,15 @@ class WallpaperCopyMaker(
             ?.forEach { it.delete() }
     }
 
-    /** Starts making [copy] in the background, unless that is happening or has failed already. */
-    fun make(source: File, copy: File, size: CopySize, crop: Boolean) {
+    /**
+     * Starts making [copy] in the background, unless that is happening or has failed already.
+     * The video hardware can be too busy while the wallpaper [isPlaying], so a failure then only
+     * counts as final when it happens again without it.
+     */
+    fun make(source: File, copy: File, size: CopySize, crop: Boolean, isPlaying: Boolean) {
         if (copy == currentCopy) return
         cancel()
-        if (copy in failedCopies) return
+        if (copy in failedCopies || (isPlaying && copy in postponedCopies)) return
 
         directory.mkdirs()
         val partialFile = File(directory, "${copy.name}.part")
@@ -82,6 +88,7 @@ class WallpaperCopyMaker(
             .setVideoMimeType(MimeTypes.VIDEO_H264)
             // Otherwise portrait copies are stored sideways and need the GPU again.
             .setPortraitEncodingEnabled(true)
+            .setEncoderFactory(modestEncoderFactory())
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     transformer = null
@@ -101,11 +108,11 @@ class WallpaperCopyMaker(
                     exportResult: ExportResult,
                     exportException: ExportException
                 ) {
-                    Log.w(TAG, "Cannot make a copy, the original is used", exportException)
+                    Log.w(TAG, "Cannot make a copy, isPlaying=$isPlaying", exportException)
                     transformer = null
                     currentCopy = null
                     partialFile.delete()
-                    reject(copy)
+                    if (isPlaying) postponedCopies += copy else reject(copy)
                 }
             })
             .build()
@@ -119,14 +126,33 @@ class WallpaperCopyMaker(
         currentCopy = null
     }
 
+    /**
+     * By default Media3 asks for the highest possible speed, which some devices refuse while they
+     * are also playing a large video.
+     */
+    private fun modestEncoderFactory() = DefaultEncoderFactory.Builder(context)
+        .setRequestedVideoEncoderSettings(
+            VideoEncoderSettings.Builder()
+                .setEncoderPerformanceParameters(ENCODER_FRAME_RATE, ENCODER_BEST_EFFORT)
+                .build()
+        )
+        .build()
+
     private fun prefix(source: File, crop: Boolean) =
         "${source.name}-${if (crop) "fill" else "fit"}-"
 
     private companion object {
         const val TAG = "WallpaperCopyMaker"
+        const val ENCODER_FRAME_RATE = 30
+
+        // The value of MediaFormat.KEY_PRIORITY for work that is not urgent.
+        const val ENCODER_BEST_EFFORT = 1
 
         // Remembered until the process ends, so a video the device cannot convert is not retried
         // every time the wallpaper appears.
         val failedCopies = mutableSetOf<File>()
+
+        // Failed while the wallpaper was playing, so they are tried again when it is not.
+        val postponedCopies = mutableSetOf<File>()
     }
 }

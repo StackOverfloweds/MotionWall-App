@@ -44,7 +44,10 @@ class VideoWallpaperService : WallpaperService() {
         private var resumePosition = 0L
 
         private val handler = Handler(Looper.getMainLooper())
-        private val releaseWhileHidden = Runnable { releasePlayer() }
+        private val releaseWhileHidden = Runnable {
+            releasePlayer()
+            makeCopyWhileIdle()
+        }
 
         // Kept in a field because SharedPreferences only holds listeners weakly.
         private val wallpaperListener =
@@ -131,7 +134,7 @@ class VideoWallpaperService : WallpaperService() {
             val traits = VideoTraits.read(file)
             val screen = surfaceHolder.surfaceFrame
             val crop = settings.displayMode == DisplayMode.FILL
-            val copy = findOrMakeCopy(file, traits, crop)
+            val copy = findOrMakeCopy(file, traits, crop, isPlaying = true)
 
             player = createLoopingVideoPlayer(
                 applicationContext,
@@ -190,8 +193,21 @@ class VideoWallpaperService : WallpaperService() {
             if (!isVisible) handler.postDelayed(releaseWhileHidden, RELEASE_DELAY_MS)
         }
 
+        /** Tries again when the video hardware was too busy while the wallpaper was playing. */
+        private fun makeCopyWhileIdle() {
+            val file = VideoStorageRepository.findWallpaperFile(applicationContext) ?: return
+            val settings = WallpaperSettingsRepository.load(applicationContext)
+            val crop = settings.displayMode == DisplayMode.FILL
+            findOrMakeCopy(file, VideoTraits.read(file), crop, isPlaying = false)
+        }
+
         /** Returns the copy to play instead of [file], or null while the original must be used. */
-        private fun findOrMakeCopy(file: File, traits: VideoTraits, crop: Boolean): File? {
+        private fun findOrMakeCopy(
+            file: File,
+            traits: VideoTraits,
+            crop: Boolean,
+            isPlaying: Boolean
+        ): File? {
             val screen = surfaceHolder.surfaceFrame
             val size = planWallpaperCopy(traits, screen.width(), screen.height(), crop)
             val copy = size?.let { copyMaker.locate(file, it, crop) }
@@ -202,7 +218,11 @@ class VideoWallpaperService : WallpaperService() {
 
             // The system's preview is too short-lived to make a copy.
             if (!isPreview) {
-                if (copy != null) copyMaker.make(file, copy, size, crop) else copyMaker.cancel()
+                if (copy != null) {
+                    copyMaker.make(file, copy, size, crop, isPlaying)
+                } else {
+                    copyMaker.cancel()
+                }
                 copyMaker.deleteOthers(file, crop)
             }
             return null
