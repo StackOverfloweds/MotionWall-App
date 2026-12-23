@@ -4,7 +4,7 @@ A modern Android live wallpaper application built with **Kotlin** and **Jetpack 
 
 MotionWall is being developed to let users import their own MP4 videos, preview them, and use them as live wallpapers on Android devices.
 
-> **Project status:** Early development / initial application scaffold. The current app launches and displays the MotionWall placeholder screen. Video importing, video playback, and live wallpaper functionality are planned features and are not implemented yet.
+> **Project status:** Early development. The app can import, list, select, delete, and preview MP4 videos. Live wallpaper functionality is planned and not implemented yet.
 
 ## Project goals
 
@@ -23,10 +23,11 @@ The current project contains:
 - Kotlin launcher activity.
 - Jetpack Compose UI foundation.
 - Material 3 dependency.
+- MP4 import into private app storage.
+- Video library with thumbnails, selection, and deletion.
+- Looping, muted video preview using AndroidX Media3.
 - Android manifest and application theme resources.
 - Gradle Wrapper configuration.
-
-The current launcher screen is intentionally minimal while the application foundation is being established.
 
 ## Planned development
 
@@ -37,10 +38,10 @@ Features will be implemented and tested one at a time.
 | Initial Android project setup | Done |
 | Basic launcher activity | Done |
 | Initial Compose screen | Done |
-| Main dashboard UI | Planned |
-| MP4 import using Android Storage Access Framework | Planned |
-| Imported video management | Planned |
-| Video preview and playback with AndroidX Media3 | Planned |
+| Main dashboard UI | Done |
+| MP4 import using Android Storage Access Framework | Done |
+| Imported video management | Done |
+| Video preview and playback with AndroidX Media3 | In testing |
 | Android `WallpaperService` integration | Planned |
 | Apply video as live wallpaper | Planned |
 | Wallpaper controls and settings | Planned |
@@ -58,8 +59,9 @@ Statuses will be updated as each feature is implemented and verified.
 | Android Gradle Plugin | Android build system |
 | Gradle Wrapper | Reproducible Gradle execution |
 | AndroidX Core KTX | Android Kotlin extensions |
+| AndroidX Media3 ExoPlayer | Video preview playback |
 
-**Planned:** AndroidX Media3 ExoPlayer for video playback and Android `WallpaperService` for live wallpaper integration.
+**Planned:** Android `WallpaperService` for live wallpaper integration.
 
 ## Project configuration
 
