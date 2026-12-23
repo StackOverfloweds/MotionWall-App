@@ -1,21 +1,22 @@
 package com.example.motionwall
 
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -25,6 +26,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -33,26 +35,48 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
+import com.example.motionwall.data.ImportedVideo
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+
+    private val viewModel: MainViewModel by viewModels()
+
+    // OpenDocument lets the user choose a document without broad storage permission.
+    private val openVideoPicker = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        uri?.let(viewModel::importVideo)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         setContent {
             MotionWallTheme {
-                MotionWallDashboard()
+                MotionWallDashboard(
+                    importedVideo = viewModel.importedVideo,
+                    isImporting = viewModel.isImporting,
+                    message = viewModel.message,
+                    onMessageShown = viewModel::onMessageShown,
+                    onImportClick = { openVideoPicker.launch(arrayOf("video/mp4")) },
+                    onSettingsClick = {
+                        viewModel.showMessage("Pengaturan akan tersedia pada tahap berikutnya.")
+                    }
+                )
             }
         }
     }
@@ -77,9 +101,21 @@ private fun MotionWallTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun MotionWallDashboard() {
+private fun MotionWallDashboard(
+    importedVideo: ImportedVideo?,
+    isImporting: Boolean,
+    message: String?,
+    onMessageShown: () -> Unit,
+    onImportClick: () -> Unit,
+    onSettingsClick: () -> Unit
+) {
     val snackbarHostState = remember { SnackbarHostState() }
-    val coroutineScope = rememberCoroutineScope()
+    LaunchedEffect(message) {
+        if (message != null) {
+            snackbarHostState.showSnackbar(message)
+            onMessageShown()
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -99,6 +135,7 @@ private fun MotionWallDashboard() {
                 contentAlignment = Alignment.TopCenter
             ) {
                 val isTabletLayout = maxWidth >= 700.dp
+                val videoCount = if (importedVideo == null) 0 else 1
 
                 Column(
                     modifier = Modifier
@@ -106,15 +143,7 @@ private fun MotionWallDashboard() {
                         .fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(22.dp)
                 ) {
-                    DashboardHeader(
-                        onSettingsClick = {
-                            coroutineScope.launch {
-                                snackbarHostState.showSnackbar(
-                                    "Pengaturan akan tersedia pada tahap berikutnya."
-                                )
-                            }
-                        }
-                    )
+                    DashboardHeader(onSettingsClick = onSettingsClick)
 
                     if (isTabletLayout) {
                         Row(
@@ -125,13 +154,9 @@ private fun MotionWallDashboard() {
                             WallpaperCard(
                                 modifier = Modifier.weight(1.55f),
                                 previewHeight = 340.dp,
-                                onImportClick = {
-                                    coroutineScope.launch {
-                                        snackbarHostState.showSnackbar(
-                                            "Fitur import video sedang disiapkan."
-                                        )
-                                    }
-                                }
+                                importedVideo = importedVideo,
+                                isImporting = isImporting,
+                                onImportClick = onImportClick
                             )
 
                             Column(
@@ -139,27 +164,26 @@ private fun MotionWallDashboard() {
                                 verticalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
                                 WallpaperStatusCard()
-                                LibraryInfoCard()
+                                LibraryInfoCard(videoCount = videoCount)
                             }
                         }
                     } else {
                         WallpaperCard(
                             modifier = Modifier.fillMaxWidth(),
                             previewHeight = 220.dp,
-                            onImportClick = {
-                                coroutineScope.launch {
-                                    snackbarHostState.showSnackbar(
-                                        "Fitur import video sedang disiapkan."
-                                    )
-                                }
-                            }
+                            importedVideo = importedVideo,
+                            isImporting = isImporting,
+                            onImportClick = onImportClick
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             WallpaperStatusCard(modifier = Modifier.weight(1f))
-                            LibraryInfoCard(modifier = Modifier.weight(1f))
+                            LibraryInfoCard(
+                                modifier = Modifier.weight(1f),
+                                videoCount = videoCount
+                            )
                         }
                     }
 
@@ -189,9 +213,7 @@ private fun MotionWallDashboard() {
 }
 
 @Composable
-private fun DashboardHeader(
-    onSettingsClick: () -> Unit
-) {
+private fun DashboardHeader(onSettingsClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -228,15 +250,15 @@ private fun DashboardHeader(
 @Composable
 private fun WallpaperCard(
     modifier: Modifier = Modifier,
-    previewHeight: androidx.compose.ui.unit.Dp,
+    previewHeight: Dp,
+    importedVideo: ImportedVideo?,
+    isImporting: Boolean,
     onImportClick: () -> Unit
 ) {
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF1B202B)
-        )
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1B202B))
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
@@ -269,25 +291,37 @@ private fun WallpaperCard(
                 )
             }
 
-            VideoPreviewPlaceholder(height = previewHeight)
+            VideoPreviewPlaceholder(
+                height = previewHeight,
+                hasVideo = importedVideo != null
+            )
 
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "No video selected",
-                    color = Color(0xFFF3F1FA),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "Import an MP4 video to start creating your live wallpaper.",
-                    color = Color(0xFF9AA2B4),
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp
-                )
+            if (importedVideo == null) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "No video selected",
+                        color = Color(0xFFF3F1FA),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Import an MP4 video to start creating your live wallpaper.",
+                        color = Color(0xFF9AA2B4),
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp
+                    )
+                }
+            } else {
+                ImportedVideoDetails(video = importedVideo)
+            }
+
+            if (isImporting) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
             Button(
                 onClick = onImportClick,
+                enabled = !isImporting,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
@@ -298,7 +332,11 @@ private fun WallpaperCard(
                 )
             ) {
                 Text(
-                    text = "+   Import Video",
+                    text = when {
+                        isImporting -> "Importing..."
+                        importedVideo == null -> "+   Import Video"
+                        else -> "+   Import Another Video"
+                    },
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -308,7 +346,34 @@ private fun WallpaperCard(
 }
 
 @Composable
-private fun VideoPreviewPlaceholder(height: androidx.compose.ui.unit.Dp) {
+private fun ImportedVideoDetails(video: ImportedVideo) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(
+            text = video.displayName,
+            color = Color(0xFFF3F1FA),
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = "Imported • ${formatFileSize(video.sizeBytes)}",
+            color = Color(0xFF9AA2B4),
+            fontSize = 12.sp
+        )
+        Text(
+            text = "Saved in MotionWall storage",
+            color = Color(0xFF9AA2B4),
+            fontSize = 11.sp
+        )
+    }
+}
+
+@Composable
+private fun VideoPreviewPlaceholder(
+    height: Dp,
+    hasVideo: Boolean
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -337,20 +402,20 @@ private fun VideoPreviewPlaceholder(height: androidx.compose.ui.unit.Dp) {
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "▶",
+                    text = if (hasVideo) "✓" else "▶",
                     color = Color(0xFFD1C8FF),
                     fontSize = 23.sp
                 )
             }
             Text(
-                text = "VIDEO PREVIEW",
+                text = if (hasVideo) "VIDEO IMPORTED" else "VIDEO PREVIEW",
                 color = Color(0xFFE4E1F0),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 1.3.sp
             )
             Text(
-                text = "Your video will appear here",
+                text = if (hasVideo) "Ready for the next step" else "Your video will appear here",
                 color = Color(0xFFA3A9B9),
                 fontSize = 11.sp
             )
@@ -359,9 +424,7 @@ private fun VideoPreviewPlaceholder(height: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
-private fun WallpaperStatusCard(
-    modifier: Modifier = Modifier
-) {
+private fun WallpaperStatusCard(modifier: Modifier = Modifier) {
     InfoCard(
         modifier = modifier,
         title = "Wallpaper status",
@@ -373,13 +436,14 @@ private fun WallpaperStatusCard(
 
 @Composable
 private fun LibraryInfoCard(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    videoCount: Int
 ) {
     InfoCard(
         modifier = modifier,
-        title = "Video library",
-        value = "0 videos",
-        supportingText = "Your imported videos will be listed here.",
+        title = "Selected video",
+        value = if (videoCount == 1) "1 file" else "No file",
+        supportingText = "The current video selected for the next step.",
         markerColor = Color(0xFFB6A9FF)
     )
 }
@@ -395,9 +459,7 @@ private fun InfoCard(
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF1B202B)
-        )
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1B202B))
     ) {
         Column(
             modifier = Modifier
@@ -444,10 +506,7 @@ private fun StatusPill(
     color: Color,
     textColor: Color
 ) {
-    Surface(
-        color = color,
-        shape = RoundedCornerShape(50)
-    ) {
+    Surface(color = color, shape = RoundedCornerShape(50)) {
         Text(
             text = text,
             modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
@@ -456,4 +515,16 @@ private fun StatusPill(
             fontWeight = FontWeight.Medium
         )
     }
+}
+
+private fun formatFileSize(bytes: Long): String {
+    if (bytes < 1024) return "$bytes B"
+
+    val kb = bytes / 1024.0
+    if (kb < 1024) return String.format(Locale.getDefault(), "%.1f KB", kb)
+
+    val mb = kb / 1024.0
+    if (mb < 1024) return String.format(Locale.getDefault(), "%.1f MB", mb)
+
+    return String.format(Locale.getDefault(), "%.2f GB", mb / 1024.0)
 }

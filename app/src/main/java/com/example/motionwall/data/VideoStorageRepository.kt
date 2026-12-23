@@ -1,0 +1,153 @@
+package com.example.motionwall.data
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.core.content.edit
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+
+data class ImportedVideo(
+    val displayName: String,
+    val storedFile: File,
+    val sizeBytes: Long
+)
+
+object VideoStorageRepository {
+
+    // Both names are excluded from cloud backup in res/xml; keep them in sync.
+    private const val VIDEO_DIRECTORY = "videos"
+    private const val PREFERENCES_NAME = "imported_videos"
+
+    private const val KEY_SELECTED_FILE = "selected_file"
+    private const val KEY_DISPLAY_NAME_PREFIX = "display_name:"
+    private const val PARTIAL_SUFFIX = ".part"
+
+    /**
+     * Copies a user-selected MP4 document into MotionWall's private app storage.
+     * The imported video becomes the selected video and is restored on the next launch.
+     * Call this method on a background thread.
+     */
+    @Synchronized
+    @Throws(IOException::class, IllegalArgumentException::class)
+    fun importVideo(context: Context, uri: Uri): ImportedVideo {
+        val resolver = context.contentResolver
+        val mimeType = resolver.getType(uri)
+        val displayName = queryDisplayName(context, uri)
+        val hasMp4Extension = displayName.endsWith(".mp4", ignoreCase = true)
+
+        require(mimeType == "video/mp4" || hasMp4Extension) {
+            "File yang dipilih bukan video MP4."
+        }
+
+        val safeName = sanitizeFileName(displayName)
+        val videoDirectory = videoDirectory(context)
+
+        if (!videoDirectory.exists() && !videoDirectory.mkdirs()) {
+            throw IOException("Tidak dapat membuat folder penyimpanan video.")
+        }
+
+        val destination = File(
+            videoDirectory,
+            "${UUID.randomUUID()}_$safeName"
+        )
+
+        // Copy to a temporary name so an interrupted import never looks like a complete video.
+        val partialFile = File(videoDirectory, destination.name + PARTIAL_SUFFIX)
+
+        try {
+            val input = resolver.openInputStream(uri)
+                ?: throw IOException("Tidak dapat membaca file yang dipilih.")
+
+            input.use { inputStream ->
+                partialFile.outputStream().use { outputStream ->
+                    inputStream.copyTo(outputStream)
+                }
+            }
+
+            if (partialFile.length() == 0L || !partialFile.renameTo(destination)) {
+                throw IOException("File video kosong atau gagal disalin.")
+            }
+
+            preferences(context).edit {
+                putString(KEY_DISPLAY_NAME_PREFIX + destination.name, displayName)
+                putString(KEY_SELECTED_FILE, destination.name)
+            }
+
+            return ImportedVideo(
+                displayName = displayName,
+                storedFile = destination,
+                sizeBytes = destination.length()
+            )
+        } catch (error: Exception) {
+            partialFile.delete()
+            destination.delete()
+            throw error
+        }
+    }
+
+    /**
+     * Returns the last imported video, or null if there is none or its file is gone.
+     * Call this method on a background thread.
+     */
+    @Synchronized
+    fun loadSelectedVideo(context: Context): ImportedVideo? {
+        deletePartialFiles(context)
+
+        val preferences = preferences(context)
+        val fileName = preferences.getString(KEY_SELECTED_FILE, null) ?: return null
+        val storedFile = File(videoDirectory(context), fileName)
+        if (!storedFile.isFile) return null
+
+        return ImportedVideo(
+            displayName = preferences.getString(KEY_DISPLAY_NAME_PREFIX + fileName, null)
+                ?: fileName,
+            storedFile = storedFile,
+            sizeBytes = storedFile.length()
+        )
+    }
+
+    /** Removes copies left behind when the app process was killed during an import. */
+    private fun deletePartialFiles(context: Context) {
+        videoDirectory(context)
+            .listFiles { file -> file.name.endsWith(PARTIAL_SUFFIX) }
+            ?.forEach { it.delete() }
+    }
+
+    private fun videoDirectory(context: Context) = File(context.filesDir, VIDEO_DIRECTORY)
+
+    private fun preferences(context: Context) =
+        context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+
+    private fun queryDisplayName(context: Context, uri: Uri): String {
+        val projection = arrayOf(OpenableColumns.DISPLAY_NAME)
+
+        context.contentResolver.query(
+            uri,
+            projection,
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            val nameColumn = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (nameColumn >= 0 && cursor.moveToFirst()) {
+                cursor.getString(nameColumn)?.let { name ->
+                    if (name.isNotBlank()) return name
+                }
+            }
+        }
+
+        return "imported_video.mp4"
+    }
+
+    private fun sanitizeFileName(name: String): String {
+        val sanitized = name
+            .substringAfterLast('/')
+            .substringAfterLast('\\')
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .take(100)
+
+        return sanitized.ifBlank { "imported_video.mp4" }
+    }
+}
