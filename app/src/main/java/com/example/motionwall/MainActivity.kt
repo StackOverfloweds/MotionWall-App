@@ -36,7 +36,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,20 +81,29 @@ class MainActivity : ComponentActivity() {
             }
 
             MotionWallTheme {
-                MotionWallDashboard(
-                    library = viewModel.library,
-                    isWallpaperActive = viewModel.isWallpaperActive,
-                    isImporting = viewModel.isImporting,
-                    message = viewModel.message,
-                    onMessageShown = viewModel::onMessageShown,
-                    onImportClick = { openVideoPicker.launch(arrayOf("video/mp4")) },
-                    onApplyWallpaper = viewModel::applyWallpaper,
-                    onSelectVideo = viewModel::selectVideo,
-                    onDeleteVideo = viewModel::deleteVideo,
-                    onSettingsClick = {
-                        viewModel.showMessage("Pengaturan akan tersedia pada tahap berikutnya.")
-                    }
-                )
+                var showSettings by rememberSaveable { mutableStateOf(false) }
+
+                if (showSettings) {
+                    SettingsScreen(
+                        settings = viewModel.settings,
+                        onSettingsChange = viewModel::updateSettings,
+                        onBack = { showSettings = false }
+                    )
+                } else {
+                    MotionWallDashboard(
+                        library = viewModel.library,
+                        playbackSpeed = viewModel.settings.playbackSpeed,
+                        isWallpaperActive = viewModel.isWallpaperActive,
+                        isImporting = viewModel.isImporting,
+                        message = viewModel.message,
+                        onMessageShown = viewModel::onMessageShown,
+                        onImportClick = { openVideoPicker.launch(arrayOf("video/mp4")) },
+                        onApplyWallpaper = viewModel::applyWallpaper,
+                        onSelectVideo = viewModel::selectVideo,
+                        onDeleteVideo = viewModel::deleteVideo,
+                        onSettingsClick = { showSettings = true }
+                    )
+                }
             }
         }
     }
@@ -122,6 +135,7 @@ private fun MotionWallTheme(content: @Composable () -> Unit) {
 @Composable
 private fun MotionWallDashboard(
     library: VideoLibrary,
+    playbackSpeed: Float,
     isWallpaperActive: Boolean,
     isImporting: Boolean,
     message: String?,
@@ -180,6 +194,7 @@ private fun MotionWallDashboard(
                                 modifier = Modifier.weight(1.55f),
                                 previewHeight = 340.dp,
                                 importedVideo = library.selected,
+                                playbackSpeed = playbackSpeed,
                                 isApplied = isApplied,
                                 isImporting = isImporting,
                                 onApplyClick = onApplyWallpaper,
@@ -199,6 +214,7 @@ private fun MotionWallDashboard(
                             modifier = Modifier.fillMaxWidth(),
                             previewHeight = 220.dp,
                             importedVideo = library.selected,
+                            playbackSpeed = playbackSpeed,
                             isApplied = isApplied,
                             isImporting = isImporting,
                             onApplyClick = onApplyWallpaper,
@@ -292,6 +308,7 @@ private fun WallpaperCard(
     modifier: Modifier = Modifier,
     previewHeight: Dp,
     importedVideo: ImportedVideo?,
+    playbackSpeed: Float,
     isApplied: Boolean,
     isImporting: Boolean,
     onApplyClick: (ImportedVideo) -> Unit,
@@ -336,7 +353,11 @@ private fun WallpaperCard(
             if (importedVideo == null) {
                 VideoPreviewPlaceholder(height = previewHeight)
             } else {
-                VideoPreview(file = importedVideo.storedFile, height = previewHeight)
+                VideoPreview(
+                    file = importedVideo.storedFile,
+                    speed = playbackSpeed,
+                    height = previewHeight
+                )
             }
 
             if (importedVideo == null) {

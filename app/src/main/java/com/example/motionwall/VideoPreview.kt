@@ -40,6 +40,7 @@ import java.io.File
 @Composable
 fun VideoPreview(
     file: File,
+    speed: Float,
     height: Dp,
     modifier: Modifier = Modifier
 ) {
@@ -49,8 +50,8 @@ fun VideoPreview(
     var player by remember { mutableStateOf<ExoPlayer?>(null) }
 
     // The player holds a video decoder, so it only exists while the app is visible.
-    LifecycleStartEffect(file.path) {
-        val newPlayer = createLoopingVideoPlayer(context, file).apply {
+    LifecycleStartEffect(file.path, speed) {
+        val newPlayer = createLoopingVideoPlayer(context, file, speed).apply {
             playWhenReady = isPlaying
             addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {

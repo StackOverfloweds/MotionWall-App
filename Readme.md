@@ -27,6 +27,7 @@ The current project contains:
 - Video library with thumbnails, selection, and deletion.
 - Looping, muted video preview using AndroidX Media3.
 - Live wallpaper service that plays the applied video and pauses while hidden.
+- Settings for display mode, playback speed, and pausing in Battery Saver.
 - Android manifest and application theme resources.
 - Gradle Wrapper configuration.
 
@@ -45,7 +46,7 @@ Features will be implemented and tested one at a time.
 | Video preview and playback with AndroidX Media3 | Done |
 | Android `WallpaperService` integration | In testing |
 | Apply video as live wallpaper | In testing |
-| Wallpaper controls and settings | Planned |
+| Wallpaper controls and settings | In testing |
 | Performance and battery optimization | Planned |
 
 Statuses will be updated as each feature is implemented and verified.
